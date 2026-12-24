@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { SANTA_IMAGES } from '../constants/santaAssets'
+import { InstallAppBanner } from './InstallAppBanner'
 import {
   signInWithGoogleOAuth,
   validateApiKeySession,
@@ -169,6 +170,8 @@ export function SetupScreen({
       />
 
       <div className="relative z-20 mx-auto max-w-5xl">
+        <InstallAppBanner />
+
         {/* Hero header */}
         <header className="mb-7 flex flex-col items-center text-center">
           <div className="relative mb-4">
