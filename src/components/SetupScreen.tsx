@@ -2,22 +2,23 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ClipboardPaste,
   Copy,
   ExternalLink,
   Eye,
   EyeOff,
   Gift,
-  KeyRound,
+  HelpCircle,
+  Lock,
   LogOut,
   Play,
-  ShieldCheck,
   Sparkles,
   Video,
   Volume2,
+  Wand2,
 } from 'lucide-react'
 import { useState } from 'react'
 import { SANTA_IMAGES } from '../constants/santaAssets'
-import { InstallAppBanner } from './InstallAppBanner'
 import {
   signInWithGoogleOAuth,
   validateApiKeySession,
@@ -28,6 +29,7 @@ import {
   type CallSettings,
   type ChildProfile,
 } from '../types'
+import { InstallAppBanner } from './InstallAppBanner'
 
 interface SetupScreenProps {
   session: AuthSession | null
@@ -89,18 +91,15 @@ export function SetupScreen({
     ((import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? '').trim()
   )
 
-  // Default to the easiest zero-setup flow (Google AI Studio) unless an OAuth Client ID is pre-configured
-  const [authTab, setAuthTab] = useState<'apiKey' | 'oauth'>(() =>
-    hasEmbeddedClientId || Boolean(savedClientId) ? 'oauth' : 'apiKey'
-  )
   const [clientId, setClientId] = useState(savedClientId)
-  const [showClientIdField, setShowClientIdField] = useState(!hasEmbeddedClientId)
   const [apiKeyInput, setApiKeyInput] = useState(savedApiKey)
   const [showKey, setShowKey] = useState(false)
   const [rememberKey, setRememberKey] = useState(true)
-  const [showOauthGuide, setShowOauthGuide] = useState(false)
+  const [showFaq, setShowFaq] = useState(false)
+  const [showDevOauth, setShowDevOauth] = useState(hasEmbeddedClientId)
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [copiedOrigin, setCopiedOrigin] = useState(false)
+  const [pasteNotice, setPasteNotice] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -117,13 +116,28 @@ export function SetupScreen({
     }
   }
 
+  const handlePasteFromClipboard = async () => {
+    setError(null)
+    setPasteNotice(null)
+    try {
+      const text = await navigator.clipboard.readText()
+      if (text.trim()) {
+        setApiKeyInput(text.trim())
+        setPasteNotice('Código colado! Agora toque no botão amarelo abaixo para ativar.')
+      } else {
+        setPasteNotice('Não há nada copiado agora. Copie o código no site do Google primeiro.')
+      }
+    } catch {
+      setPasteNotice(
+        'Toque dentro da caixinha abaixo, segure o dedo e escolha "Colar".'
+      )
+    }
+  }
+
   const handleGoogleLogin = async () => {
     setError(null)
     if (!clientId.trim()) {
-      setShowOauthGuide(true)
-      setError(
-        'Para o botão "Entrar com Google" abrir direto, este site precisa primeiro de um OAuth Client ID do Google Cloud. Se quiser entrar agora em 30 segundos sem configurar nada no Google Cloud, use a aba "Entrar Rápido (Recomendado)".'
-      )
+      setError('Informe o Client ID do Google Cloud para usar este modo avançado.')
       return
     }
     setLoading(true)
@@ -141,6 +155,7 @@ export function SetupScreen({
   const handleApiKeyConnect = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
+    setPasteNotice(null)
     setLoading(true)
     try {
       const nextSession = await validateApiKeySession(apiKeyInput)
@@ -150,7 +165,7 @@ export function SetupScreen({
       setError(
         err instanceof Error
           ? err.message
-          : 'Não foi possível validar sua chave da conta Gemini.'
+          : 'Não foi possível confirmar o código do Google. Tente copiar novamente.'
       )
     } finally {
       setLoading(false)
@@ -158,7 +173,7 @@ export function SetupScreen({
   }
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden bg-[radial-gradient(ellipse_at_top,_#1c1614_0%,_#0c141d_52%,_#070b10_100%)] px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8">
+    <div className="relative min-h-screen w-full overflow-x-hidden bg-[radial-gradient(ellipse_at_top,_#1c1614_0%,_#0c141d_52%,_#070b10_100%)] px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8">
       {/* Subtle festive ambient glows */}
       <div
         aria-hidden="true"
@@ -189,43 +204,41 @@ export function SetupScreen({
 
           <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-amber-300/25 bg-amber-400/10 px-3.5 py-1 text-xs font-medium text-amber-200">
             <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-            <span>Polo Norte • Chamada de Vídeo Mágica com Gemini</span>
+            <span>Polo Norte • Chamada de Vídeo Mágica</span>
           </div>
 
           <h1 className="font-display text-3xl font-semibold tracking-tight text-[#fff8ee] sm:text-5xl">
             Chamada com o Papai Noel
           </h1>
-          <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
-            Conecte sua conta Google / Gemini uma única vez e faça uma chamada de vídeo em tela
-            cheia mostrando apenas o rosto do Papai Noel conversando por voz com a criança.
+          <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
+            Uma chamada de vídeo onde a criança conversa por voz ao vivo com o Papai Noel —
+            mostrando apenas o rostinho dele na tela, direto do Polo Norte.
           </p>
         </header>
 
         {/* Main 2-column grid */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left column: Google / Gemini Authentication */}
+          {/* Left column: Friendly Activation */}
           <section className="flex flex-col justify-between rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-2xl backdrop-blur-xl sm:p-6 lg:col-span-7">
             <div>
-              <div className="mb-5 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300">
-                    <ShieldCheck className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h2 className="font-display text-xl font-semibold text-white">
-                      1. Conectar com o Gemini
-                    </h2>
-                    <p className="text-xs text-slate-400">
-                      Salvo só no seu aparelho — nas próximas vezes entra direto
-                    </p>
-                  </div>
+              <div className="mb-4 flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300">
+                  <Wand2 className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="font-display text-xl font-semibold text-white">
+                    1. Ativar a voz do Papai Noel
+                  </h2>
+                  <p className="text-xs text-slate-300">
+                    Grátis • Usa sua conta Google (Gmail) • Só precisa fazer uma vez
+                  </p>
                 </div>
               </div>
 
               {autoConnecting && !session ? (
                 <div className="flex items-center gap-3 rounded-2xl border border-amber-300/25 bg-amber-400/10 p-4 text-sm text-amber-100">
                   <div className="h-5 w-5 animate-spin rounded-full border-2 border-amber-300/30 border-t-amber-300" />
-                  <span>Reconectando automaticamente à sua conta Gemini...</span>
+                  <span>Conectando automaticamente com o Polo Norte...</span>
                 </div>
               ) : session ? (
                 <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-4">
@@ -238,20 +251,18 @@ export function SetupScreen({
                           className="h-11 w-11 rounded-full border border-emerald-300/50"
                         />
                       ) : (
-                        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300">
                           <CheckCircle2 className="h-6 w-6" />
                         </div>
                       )}
                       <div>
                         <p className="text-sm font-semibold text-emerald-200">
-                          {session.mode === 'oauth'
-                            ? `Conectado com Google${session.user?.name ? ` • ${session.user.name}` : ''}`
-                            : 'Pronto! Conta Gemini conectada'}
+                          Tudo pronto! A voz do Papai Noel está ativada
                         </p>
-                        <p className="text-xs text-emerald-100/75">
+                        <p className="text-xs text-emerald-100/80">
                           {session.user?.email
-                            ? session.user.email
-                            : 'Já pode tocar no botão vermelho abaixo para ligar!'}
+                            ? `Conectado como ${session.user.email}`
+                            : 'Agora é só tocar no botão vermelho abaixo para começar a chamada!'}
                         </p>
                       </div>
                     </div>
@@ -259,26 +270,21 @@ export function SetupScreen({
                     <button
                       type="button"
                       onClick={onSignOut}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-black/25 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10"
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-black/25 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10"
                     >
                       <LogOut className="h-3.5 w-3.5" />
                       <span>Trocar</span>
                     </button>
                   </div>
 
-                  {/* Advanced engine/model selector */}
+                  {/* Hidden technical options so normal users aren't overwhelmed */}
                   <div className="mt-4 border-t border-emerald-300/15 pt-3">
                     <button
                       type="button"
                       onClick={() => setShowAdvanced((v) => !v)}
-                      className="flex w-full cursor-pointer items-center justify-between text-xs font-medium text-emerald-200/85 hover:text-emerald-100"
+                      className="flex w-full cursor-pointer items-center justify-between text-xs font-medium text-emerald-200/80 hover:text-emerald-100"
                     >
-                      <span>
-                        Opções avançadas:{' '}
-                        {callSettings.engine === 'live'
-                          ? `Voz ao vivo (${session.selectedLiveModel})`
-                          : `Modo Clássico (${session.selectedRestModel})`}
-                      </span>
+                      <span>Ajustes avançados de conexão</span>
                       {showAdvanced ? (
                         <ChevronUp className="h-4 w-4" />
                       ) : (
@@ -290,7 +296,7 @@ export function SetupScreen({
                       <div className="mt-3 space-y-3 rounded-xl bg-black/25 p-3">
                         <div>
                           <label className="mb-1 block text-xs font-medium text-slate-300">
-                            Modo de Conversa por Voz
+                            Tipo de conversa
                           </label>
                           <div className="grid grid-cols-2 gap-2">
                             <button
@@ -304,9 +310,9 @@ export function SetupScreen({
                                   : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
                               }`}
                             >
-                              <div className="font-semibold">Gemini Live (Tempo real)</div>
+                              <div className="font-semibold">Voz ao vivo (Melhor)</div>
                               <div className="mt-0.5 text-[11px] opacity-75">
-                                Voz nativa expressiva
+                                Conversa natural e rápida
                               </div>
                             </button>
                             <button
@@ -320,9 +326,9 @@ export function SetupScreen({
                                   : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
                               }`}
                             >
-                              <div className="font-semibold">Modo Clássico</div>
+                              <div className="font-semibold">Modo alternativo</div>
                               <div className="mt-0.5 text-[11px] opacity-75">
-                                Fallback compatível
+                                Use se a voz ao vivo falhar
                               </div>
                             </button>
                           </div>
@@ -331,7 +337,7 @@ export function SetupScreen({
                         {callSettings.engine === 'live' ? (
                           <div>
                             <label className="mb-1 block text-xs font-medium text-slate-300">
-                              Modelo Gemini Live
+                              Modelo de voz
                             </label>
                             <select
                               value={session.selectedLiveModel}
@@ -353,7 +359,7 @@ export function SetupScreen({
                         ) : (
                           <div>
                             <label className="mb-1 block text-xs font-medium text-slate-300">
-                              Modelo Gemini (Modo Clássico)
+                              Modelo alternativo
                             </label>
                             <select
                               value={session.selectedRestModel}
@@ -378,266 +384,258 @@ export function SetupScreen({
                   </div>
                 </div>
               ) : (
-                <>
-                  {/* Auth mode tabs — Easy flow FIRST! */}
-                  <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-black/30 p-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthTab('apiKey')
-                        setError(null)
-                      }}
-                      className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition sm:text-sm ${
-                        authTab === 'apiKey'
-                          ? 'bg-amber-400 text-slate-950 shadow'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      <KeyRound className="h-4 w-4" />
-                      <span>Entrar Rápido</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthTab('oauth')
-                        setError(null)
-                      }}
-                      className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition sm:text-sm ${
-                        authTab === 'oauth'
-                          ? 'bg-white text-slate-900 shadow'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      <GoogleLogoSvg />
-                      <span>Login Google (OAuth)</span>
-                    </button>
-                  </div>
+                <div className="space-y-4">
+                  {/* Friendly explanation for people who have never heard of an API */}
+                  <p className="rounded-2xl border border-white/10 bg-black/25 px-4 py-3 text-xs leading-relaxed text-slate-200 sm:text-sm">
+                    Para o Papai Noel ouvir e responder com voz real, o Google gera um{' '}
+                    <strong className="text-amber-200">código pessoal gratuito</strong> ligado ao
+                    seu Gmail. <strong>Não pede cartão de crédito</strong> e você só precisa colar
+                    uma única vez!
+                  </p>
 
-                  {authTab === 'apiKey' ? (
-                    <form onSubmit={handleApiKeyConnect} className="space-y-4">
-                      {/* Crystal-clear 3-step visual guide */}
-                      <div className="space-y-2.5 rounded-2xl border border-amber-300/20 bg-amber-400/8 p-4">
-                        <p className="text-xs font-semibold text-amber-200">
-                          Como conectar com sua conta Google em 30 segundos (grátis):
-                        </p>
-                        <ol className="space-y-2 text-xs leading-relaxed text-amber-50/90">
-                          <li className="flex items-start gap-2.5">
-                            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 text-[11px] font-bold text-slate-950">
-                              1
-                            </span>
-                            <span>
-                              Toque no botão abaixo e entre com sua{' '}
-                              <strong>conta Google normal</strong> no Google AI Studio.
-                            </span>
-                          </li>
-                          <li className="flex items-start gap-2.5">
-                            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 text-[11px] font-bold text-slate-950">
-                              2
-                            </span>
-                            <span>
-                              Toque em <strong>Create API key</strong> (Criar chave de API) e copie
-                              o código gerado (começa com <code>AIza...</code>).
-                            </span>
-                          </li>
-                          <li className="flex items-start gap-2.5">
-                            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 text-[11px] font-bold text-slate-950">
-                              3
-                            </span>
-                            <span>
-                              Cole aqui embaixo — fica salvo no celular para você{' '}
-                              <strong>entrar direto</strong> nas próximas vezes!
-                            </span>
-                          </li>
-                        </ol>
+                  {/* Visual Step 1 */}
+                  <div className="rounded-2xl border border-amber-300/25 bg-amber-400/8 p-4">
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-400 text-sm font-bold text-slate-950">
+                        1
+                      </span>
+                      <div className="flex-1 space-y-2.5">
+                        <div>
+                          <p className="text-sm font-semibold text-amber-100">
+                            Pegue seu código gratuito no site do Google
+                          </p>
+                          <p className="mt-0.5 text-xs leading-relaxed text-amber-50/80">
+                            Toque no botão branco abaixo e entre com sua conta do Google (Gmail)
+                            normal.
+                          </p>
+                        </div>
 
                         <a
                           href="https://aistudio.google.com/app/apikey"
                           target="_blank"
                           rel="noreferrer"
-                          className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-semibold text-slate-900 shadow transition hover:bg-slate-100 sm:text-sm"
+                          className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-md transition hover:bg-slate-100 active:scale-[0.99]"
                         >
                           <GoogleLogoSvg />
-                          <span>1. Pegar minha chave com a conta Google</span>
-                          <ExternalLink className="h-3.5 w-3.5 text-slate-500" />
+                          <span>Abrir site do Google (grátis)</span>
+                          <ExternalLink className="h-4 w-4 text-slate-500" />
                         </a>
                       </div>
+                    </div>
 
-                      <div>
-                        <label
-                          htmlFor="gemini-api-key"
-                          className="mb-1.5 block text-xs font-medium text-slate-300"
-                        >
-                          2. Cole aqui a chave copiada do Google AI Studio
-                        </label>
-                        <div className="relative">
-                          <input
-                            id="gemini-api-key"
-                            type={showKey ? 'text' : 'password'}
-                            value={apiKeyInput}
-                            onChange={(e) => setApiKeyInput(e.target.value)}
-                            placeholder="Cole aqui (ex: AIzaSy...)"
-                            autoComplete="off"
-                            className="w-full rounded-xl border border-white/15 bg-black/35 py-3 pr-11 pl-3.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-amber-300/60"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowKey((v) => !v)}
-                            className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-lg p-1.5 text-slate-400 hover:text-white"
-                            aria-label={showKey ? 'Ocultar chave' : 'Mostrar chave'}
-                          >
-                            {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                          </button>
+                    {/* Visual Step 2 — exact buttons the user will see on screen */}
+                    <div className="mt-4 flex items-start gap-3 border-t border-amber-300/15 pt-4">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-400 text-sm font-bold text-slate-950">
+                        2
+                      </span>
+                      <div className="flex-1 space-y-2 text-xs leading-relaxed text-amber-50/90">
+                        <p className="text-sm font-semibold text-amber-100">
+                          Lá dentro, clique nesses dois botões:
+                        </p>
+                        <div className="space-y-1.5">
+                          <p>
+                            • Primeiro toque no botão azul{' '}
+                            <span className="inline-block rounded-md bg-blue-500/25 px-2 py-0.5 font-semibold text-blue-200 ring-1 ring-blue-400/40">
+                              + Create API key
+                            </span>{' '}
+                            <span className="text-amber-100/70">(Criar chave)</span>.
+                            <span className="block text-[11px] text-amber-100/70">
+                              Se aparecer uma janela pedindo um projeto, basta tocar no botão azul
+                              para confirmar.
+                            </span>
+                          </p>
+                          <p>
+                            • Depois toque em{' '}
+                            <span className="inline-block rounded-md bg-white/15 px-2 py-0.5 font-semibold text-white ring-1 ring-white/25">
+                              Copy
+                            </span>{' '}
+                            <span className="text-amber-100/70">(Copiar)</span> para copiar o
+                            código gerado e volte para esta página.
+                          </p>
                         </div>
                       </div>
+                    </div>
+                  </div>
 
-                      <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-300">
+                  {/* Visual Step 3 — Paste and activate */}
+                  <form
+                    onSubmit={handleApiKeyConnect}
+                    className="space-y-3 rounded-2xl border border-white/12 bg-black/25 p-4"
+                  >
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-400 text-sm font-bold text-slate-950">
+                        3
+                      </span>
+                      <div className="flex-1">
+                        <label
+                          htmlFor="gemini-api-key"
+                          className="block text-sm font-semibold text-white"
+                        >
+                          Cole o código aqui e ative
+                        </label>
+                        <p className="mt-0.5 text-xs text-slate-400">
+                          Você pode tocar em “Colar” ou segurar o dedo dentro da caixinha.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
                         <input
-                          type="checkbox"
-                          checked={rememberKey}
-                          onChange={(e) => setRememberKey(e.target.checked)}
-                          className="h-4 w-4 rounded border-white/20 bg-black/40 accent-amber-400"
+                          id="gemini-api-key"
+                          type={showKey ? 'text' : 'password'}
+                          value={apiKeyInput}
+                          onChange={(e) => {
+                            setApiKeyInput(e.target.value)
+                            setError(null)
+                          }}
+                          placeholder="Cole aqui o código copiado do Google"
+                          autoComplete="off"
+                          className="w-full rounded-xl border border-white/15 bg-black/45 py-3 pr-10 pl-3.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-amber-300/60"
                         />
-                        <span>Manter conectado neste aparelho (entrar direto depois)</span>
-                      </label>
+                        <button
+                          type="button"
+                          onClick={() => setShowKey((v) => !v)}
+                          className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded-lg p-1.5 text-slate-400 hover:text-white"
+                          aria-label={showKey ? 'Ocultar código' : 'Mostrar código'}
+                        >
+                          {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
 
                       <button
-                        type="submit"
-                        disabled={loading || !apiKeyInput.trim()}
-                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3.5 text-sm font-semibold text-slate-950 shadow-lg transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
+                        type="button"
+                        onClick={handlePasteFromClipboard}
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-amber-300/30 bg-amber-400/15 px-3.5 py-3 text-xs font-semibold text-amber-200 transition hover:bg-amber-400/25"
                       >
-                        <KeyRound className="h-4 w-4" />
-                        <span>
-                          {loading ? 'Conectando ao Polo Norte...' : 'Conectar conta Gemini'}
-                        </span>
+                        <ClipboardPaste className="h-4 w-4" />
+                        <span>Colar</span>
                       </button>
-                    </form>
-                  ) : (
-                    <div className="space-y-4">
-                      {hasEmbeddedClientId && !showClientIdField ? (
-                        <p className="text-xs leading-relaxed text-slate-300">
-                          Clique abaixo para fazer login direto com sua{' '}
-                          <strong>conta Google</strong> e liberar a conversa por voz com o Papai
-                          Noel.
-                        </p>
-                      ) : (
-                        <div className="rounded-2xl border border-white/10 bg-black/25 p-3.5 text-xs leading-relaxed text-slate-300">
-                          <p>
-                            O botão <strong>“Entrar com Google”</strong> em sites externos exige um{' '}
-                            <strong>OAuth Client ID</strong> cadastrado no Google Cloud pelo dono do
-                            site.
-                          </p>
-                          <p className="mt-1.5 text-amber-200/90">
-                            Se você não tem um Client ID pronto, use a aba{' '}
-                            <button
-                              type="button"
-                              onClick={() => setAuthTab('apiKey')}
-                              className="cursor-pointer font-semibold underline hover:text-amber-100"
-                            >
-                              Entrar Rápido
-                            </button>{' '}
-                            — leva 30 segundos e funciona direto com sua conta Google!
-                          </p>
-                        </div>
-                      )}
+                    </div>
 
-                      {showClientIdField && (
-                        <div>
-                          <label
-                            htmlFor="google-client-id"
-                            className="mb-1.5 block text-xs font-medium text-slate-300"
+                    {pasteNotice && (
+                      <p className="text-xs text-amber-200/90">{pasteNotice}</p>
+                    )}
+
+                    <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-300">
+                      <input
+                        type="checkbox"
+                        checked={rememberKey}
+                        onChange={(e) => setRememberKey(e.target.checked)}
+                        className="h-4 w-4 rounded border-white/20 bg-black/40 accent-amber-400"
+                      />
+                      <span>Lembrar neste aparelho (nas próximas vezes entra direto!)</span>
+                    </label>
+
+                    <button
+                      type="submit"
+                      disabled={loading || !apiKeyInput.trim()}
+                      className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3.5 text-sm font-bold text-slate-950 shadow-lg transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <Sparkles className="h-4 w-4" />
+                      <span>
+                        {loading ? 'Verificando código...' : 'Pronto! Ativar voz do Papai Noel'}
+                      </span>
+                    </button>
+                  </form>
+
+                  {/* Reassuring FAQ accordion */}
+                  <div className="rounded-2xl border border-white/10 bg-black/20">
+                    <button
+                      type="button"
+                      onClick={() => setShowFaq((v) => !v)}
+                      className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-xs font-medium text-slate-300 hover:text-white"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <HelpCircle className="h-4 w-4 text-amber-300" />
+                        <span>Dúvidas comuns (é grátis? é seguro?)</span>
+                      </span>
+                      {showFaq ? (
+                        <ChevronUp className="h-4 w-4" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4" />
+                      )}
+                    </button>
+                    {showFaq && (
+                      <div className="space-y-2.5 border-t border-white/10 px-4 py-3 text-xs leading-relaxed text-slate-300">
+                        <p>
+                          <strong className="text-white">Precisa pagar alguma coisa?</strong> Não! O
+                          Google libera um plano gratuito para qualquer conta Gmail, sem precisar
+                          colocar cartão de crédito.
+                        </p>
+                        <p className="flex items-start gap-1.5">
+                          <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                          <span>
+                            <strong className="text-white">É seguro?</strong> Sim! O código fica
+                            guardado apenas na memória do seu próprio celular e vai direto para o
+                            Google. Nós não temos servidor nem salvamos seus dados.
+                          </span>
+                        </p>
+                        <p>
+                          <strong className="text-white">Quero só testar primeiro:</strong> toque em{' '}
+                          <strong>“Testar Agora (sem cadastro)”</strong> logo abaixo para ver o
+                          Papai Noel chamando na hora!
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Discreet developer-only OAuth option (kept out of sight for non-technical users) */}
+                  <div className="text-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowDevOauth((v) => !v)}
+                      className="cursor-pointer text-[11px] text-slate-400 underline decoration-slate-600 underline-offset-4 hover:text-slate-200"
+                    >
+                      {showDevOauth
+                        ? 'Ocultar opção avançada (Google Cloud OAuth)'
+                        : 'Sou desenvolvedor: entrar com Google Cloud OAuth'}
+                    </button>
+
+                    {showDevOauth && (
+                      <div className="mt-3 space-y-3 rounded-2xl border border-white/10 bg-black/30 p-4 text-left">
+                        <p className="text-xs leading-relaxed text-slate-300">
+                          Opção técnica para quem possui um <strong>OAuth Client ID</strong> no
+                          Google Cloud com a <em>Generative Language API</em> ativada e origem{' '}
+                          <code className="rounded bg-black/50 px-1.5 py-0.5 text-[11px] text-amber-200">
+                            {currentOrigin}
+                          </code>{' '}
+                          <button
+                            type="button"
+                            onClick={handleCopyOrigin}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-200 hover:bg-white/20"
                           >
-                            OAuth Client ID do seu projeto Google Cloud
-                          </label>
+                            <Copy className="h-2.5 w-2.5" />
+                            <span>{copiedOrigin ? 'Copiado!' : 'Copiar'}</span>
+                          </button>
+                          .
+                        </p>
+
+                        {!hasEmbeddedClientId && (
                           <input
-                            id="google-client-id"
                             type="text"
                             value={clientId}
                             onChange={(e) => setClientId(e.target.value)}
                             placeholder="1234567890-abcdefg.apps.googleusercontent.com"
-                            className="w-full rounded-xl border border-white/15 bg-black/35 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-amber-300/60"
+                            className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-amber-300/60"
                           />
-                        </div>
-                      )}
+                        )}
 
-                      <button
-                        type="button"
-                        disabled={loading}
-                        onClick={handleGoogleLogin}
-                        className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-900 shadow-lg transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        <GoogleLogoSvg />
-                        <span>
-                          {loading ? 'Autenticando com Google...' : 'Entrar com sua conta Google'}
-                        </span>
-                      </button>
-
-                      {hasEmbeddedClientId && (
                         <button
                           type="button"
-                          onClick={() => setShowClientIdField((v) => !v)}
-                          className="cursor-pointer text-[11px] text-slate-400 underline hover:text-slate-200"
+                          disabled={loading}
+                          onClick={handleGoogleLogin}
+                          className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-white px-4 py-2.5 text-xs font-semibold text-slate-900 shadow transition hover:bg-slate-100 disabled:opacity-60"
                         >
-                          {showClientIdField ? 'Ocultar Client ID' : 'Alterar Client ID'}
+                          <GoogleLogoSvg />
+                          <span>
+                            {loading ? 'Entrando com Google...' : 'Entrar com Google (OAuth)'}
+                          </span>
                         </button>
-                      )}
-
-                      {/* Collapsible quick setup guide */}
-                      {showClientIdField && (
-                        <div className="rounded-xl border border-white/10 bg-black/25">
-                          <button
-                            type="button"
-                            onClick={() => setShowOauthGuide((v) => !v)}
-                            className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-xs font-medium text-amber-200/90 hover:text-amber-100"
-                          >
-                            <span>Como criar um Client ID no Google Cloud (opcional)</span>
-                            {showOauthGuide ? (
-                              <ChevronUp className="h-4 w-4" />
-                            ) : (
-                              <ChevronDown className="h-4 w-4" />
-                            )}
-                          </button>
-                          {showOauthGuide && (
-                            <ol className="space-y-2 border-t border-white/10 px-4 py-3 text-xs leading-relaxed text-slate-300">
-                              <li>
-                                1. Acesse o{' '}
-                                <a
-                                  href="https://console.cloud.google.com/apis/credentials"
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1 text-amber-300 underline"
-                                >
-                                  Google Cloud Console <ExternalLink className="h-3 w-3" />
-                                </a>{' '}
-                                e ative a <strong>Generative Language API</strong>.
-                              </li>
-                              <li>
-                                2. Crie um <strong>ID do cliente OAuth → Aplicativo da Web</strong>{' '}
-                                com esta origem JavaScript autorizada:
-                                <div className="mt-1.5 flex items-center gap-2">
-                                  <code className="rounded-lg bg-black/50 px-2.5 py-1 text-[11px] text-amber-200">
-                                    {currentOrigin}
-                                  </code>
-                                  <button
-                                    type="button"
-                                    onClick={handleCopyOrigin}
-                                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[11px] text-slate-200 hover:bg-white/10"
-                                  >
-                                    <Copy className="h-3 w-3" />
-                                    <span>{copiedOrigin ? 'Copiado!' : 'Copiar'}</span>
-                                  </button>
-                                </div>
-                              </li>
-                              <li>
-                                3. Cole o Client ID acima (ou em <code>VITE_GOOGLE_CLIENT_ID</code>)
-                                e toque em <strong>Entrar com sua conta Google</strong>.
-                              </li>
-                            </ol>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </>
+                      </div>
+                    )}
+                  </div>
+                </div>
               )}
 
               {error && (
@@ -676,7 +674,7 @@ export function SetupScreen({
 
                 <div className="flex items-end">
                   <label className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-white/15 bg-black/25 px-3.5 py-2.5 text-xs text-slate-200">
-                    <span>Exibir legendas sutis na tela</span>
+                    <span>Mostrar legendas na chamada</span>
                     <input
                       type="checkbox"
                       checked={callSettings.showSubtitles}
@@ -700,17 +698,17 @@ export function SetupScreen({
                   className="flex flex-1 cursor-pointer items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#c92a34] via-[#d8353f] to-[#b91c28] px-6 py-4 text-base font-semibold text-white shadow-[0_12px_32px_rgba(201,42,52,0.45)] transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Video className="h-5 w-5" />
-                  <span>Iniciar Chamada com o Papai Noel</span>
+                  <span>Ligar para o Papai Noel</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={onStartDemoCall}
                   className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-amber-300/30 bg-amber-400/10 px-4 py-4 text-sm font-medium text-amber-200 transition hover:bg-amber-400/20"
-                  title="Experimente agora mesmo sem precisar conectar sua conta"
+                  title="Experimente agora mesmo sem configurar nada"
                 >
                   <Play className="h-4 w-4" />
-                  <span>Testar Agora (sem login)</span>
+                  <span>Testar Agora (sem cadastro)</span>
                 </button>
               </div>
             </div>
@@ -719,7 +717,7 @@ export function SetupScreen({
           {/* Right column: Parent Secret Customization */}
           <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-2xl backdrop-blur-xl sm:p-6 lg:col-span-5">
             <div className="mb-5 flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-red-500/15 text-red-300">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-red-500/15 text-red-300">
                 <Gift className="h-5 w-5" />
               </div>
               <div>

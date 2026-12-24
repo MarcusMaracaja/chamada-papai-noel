@@ -66,6 +66,22 @@ function rankModels(discovered: string[], priority: string[]): string[] {
   return prioritized
 }
 
+function formatFriendlyApiError(status: number, rawMessage?: string): string {
+  const lower = (rawMessage ?? '').toLowerCase()
+  if (
+    lower.includes('api key not valid') ||
+    lower.includes('api_key_invalid') ||
+    status === 400 ||
+    status === 403
+  ) {
+    return 'Esse código não foi reconhecido pelo Google. Volte ao site do Google, toque no botão "Copy" (Copiar) ao lado do código e cole aqui novamente por completo.'
+  }
+  if (status === 429 || lower.includes('quota') || lower.includes('rate limit')) {
+    return 'O limite gratuito do Google foi atingido neste instante. Aguarde cerca de 1 minuto e tente novamente.'
+  }
+  return 'Não conseguimos confirmar o código no Google agora. Confira se o celular está com internet e tente novamente.'
+}
+
 export async function discoverGeminiModels(auth: {
   apiKey?: string
   accessToken?: string
@@ -78,18 +94,26 @@ export async function discoverGeminiModels(auth: {
     headers.Authorization = `Bearer ${auth.accessToken}`
   }
 
-  const res = await fetch(url, { headers })
+  let res: Response
+  try {
+    res = await fetch(url, { headers })
+  } catch {
+    throw new Error(
+      'Não foi possível conectar à internet. Verifique o Wi-Fi ou os dados móveis do celular e tente novamente.'
+    )
+  }
+
   if (!res.ok) {
-    let detail = `Erro HTTP ${res.status}`
+    let rawMsg = ''
     try {
       const body = (await res.json()) as { error?: { message?: string } }
       if (body?.error?.message) {
-        detail = body.error.message
+        rawMsg = body.error.message
       }
     } catch {
       // ignore json parse error
     }
-    throw new Error(detail)
+    throw new Error(formatFriendlyApiError(res.status, rawMsg))
   }
 
   const data = (await res.json()) as { models?: RawModelItem[] }
@@ -141,7 +165,17 @@ export async function discoverGeminiModels(auth: {
 export async function validateApiKeySession(apiKey: string): Promise<AuthSession> {
   const trimmed = apiKey.trim()
   if (!trimmed) {
-    throw new Error('Por favor, informe sua chave de API do Google AI Studio.')
+    throw new Error('Cole primeiro o código copiado do site do Google para continuar.')
+  }
+  if (trimmed.includes('@')) {
+    throw new Error(
+      'Parece que você colou um e-mail! Aqui precisa ser o código gerado pelo site do Google (aquele que aparece quando você toca em "Create API key" e depois em "Copy").'
+    )
+  }
+  if (trimmed.length < 20 || /\s/.test(trimmed)) {
+    throw new Error(
+      'Esse texto não parece ser o código completo do Google. Volte ao site do Google, toque no botão "Copy" e cole aqui sem apagar nada.'
+    )
   }
 
   const { liveModels, restModels } = await discoverGeminiModels({ apiKey: trimmed })
