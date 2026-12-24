@@ -6,7 +6,7 @@ import { SetupScreen } from './components/SetupScreen'
 import { SnowfallOverlay } from './components/SnowfallOverlay'
 import { VideoCallScreen } from './components/VideoCallScreen'
 import { CallAudioEngine } from './services/audioEngine'
-import { revokeGoogleToken } from './services/googleAuth'
+import { revokeGoogleToken, validateApiKeySession } from './services/googleAuth'
 import { NorthPoleSounds } from './services/soundEffects'
 import type { AuthSession, CallPhase, CallSettings, ChildProfile } from './types'
 
@@ -40,6 +40,9 @@ export function App() {
   const [savedApiKey, setSavedApiKey] = useState<string>(() => {
     return localStorage.getItem(STORAGE_KEYS.apiKey) ?? ''
   })
+  const [autoConnecting, setAutoConnecting] = useState<boolean>(() => {
+    return Boolean(localStorage.getItem(STORAGE_KEYS.apiKey))
+  })
 
   const [childProfile, setChildProfile] = useState<ChildProfile>(() =>
     loadJson<ChildProfile>(STORAGE_KEYS.childProfile, {
@@ -67,6 +70,26 @@ export function App() {
     return () => {
       soundsRef.current?.dispose()
       soundsRef.current = null
+    }
+  }, [])
+
+  // Auto-reconnect saved Gemini API key so reopening on the phone enters directly
+  useEffect(() => {
+    const storedKey = localStorage.getItem(STORAGE_KEYS.apiKey)
+    if (!storedKey) return
+    let active = true
+    validateApiKeySession(storedKey)
+      .then((restored) => {
+        if (active) setSession(restored)
+      })
+      .catch(() => {
+        // Let user re-enter or inspect manually if saved key expired/revoked
+      })
+      .finally(() => {
+        if (active) setAutoConnecting(false)
+      })
+    return () => {
+      active = false
     }
   }, [])
 
@@ -168,6 +191,7 @@ export function App() {
       {phase === 'setup' && (
         <SetupScreen
           session={session}
+          autoConnecting={autoConnecting}
           childProfile={childProfile}
           callSettings={callSettings}
           savedClientId={savedClientId}
